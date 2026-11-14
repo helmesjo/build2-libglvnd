@@ -221,9 +221,12 @@ libs{GLdispatch}: c.loptions += \
 
 libs{EGL GLX GL}: c.loptions += -Wl,-Bsymbolic
 
-lib{$libs}: c.libs += -ldl -pthread
+lib{$libs}: c.libs += -pthread
 lib{EGL}:   c.libs += -lm
 lib{GLX}:   c.libs += -lXext -lX11
+
+if ($c.target.class == 'linux')
+  lib{$libs}: c.libs += -ldl
 
 # Export options.
 #
