@@ -1,3 +1,4 @@
-import libs = libglvnd%lib{glvnd}
+import libs = libglvnd%lib{EGL}
+import libs += libglvnd%lib{OpenGL}
 
 exe{driver}: {h c}{**} $libs testscript{**}
