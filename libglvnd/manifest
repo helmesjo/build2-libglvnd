@@ -4,7 +4,7 @@ version: 1.7.1-a.0.z
 language: c
 summary: Vendor-neutral OpenGL, OpenGL ES, EGL, and GLX dispatch C library
 topics: OpenGL, EGL, GLX, graphics
-license: MIT ; MIT License.
+license: MIT, Apache-2.0 ; MIT, Apache License 2.0 for the Khronos XML.
 description-file: README.md
 package-description-file: PACKAGE-README.md
 url: https://gitlab.freedesktop.org/glvnd/libglvnd
