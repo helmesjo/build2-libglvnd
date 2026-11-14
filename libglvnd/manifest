@@ -1,14 +1,19 @@
 : 1
 name: libglvnd
-version: 0.1.0-a.0.z
+version: 1.7.1-a.0.z
 language: c
-summary: glvnd C library
+summary: Vendor-neutral OpenGL, OpenGL ES, EGL, and GLX dispatch C library
+topics: OpenGL, EGL, GLX, graphics
 license: MIT ; MIT License.
 description-file: README.md
 package-description-file: PACKAGE-README.md
-url: https://example.org/upstream
-email: upstream@example.org
+url: https://gitlab.freedesktop.org/glvnd/libglvnd
+src-url: https://gitlab.freedesktop.org/glvnd/libglvnd
 package-url: https://github.com/build2-packaging/libglvnd
 package-email: packaging@build2.org ; Mailing list.
 depends: * build2 >= 0.18.0
 depends: * bpkg >= 0.18.0
+depends: libegl-registry >= 2026.3.19
+depends: libopengl-registry >= 2026.8.3
+depends: libcjson ^1.7.19
+depends: libuthash ^2.4.0
