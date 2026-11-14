@@ -9,3 +9,8 @@ h{*}:
   install         = include/
   install.subdirs = true
 }
+
+# GL/glx.h is part of the GLX platform.
+#
+if (!$glx)
+  GL/h{glx}@GL/: install = false

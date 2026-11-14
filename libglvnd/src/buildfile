@@ -1,6 +1,19 @@
 intf_libs = # Interface dependencies.
 impl_libs = # Implementation dependencies.
-#import xxxx_libs += libhello%lib{hello}
+
+import intf_libs += libopengl-registry%lib{opengl-registry}
+import intf_libs += libegl-registry%lib{egl-registry}
+
+import impl_libs += libuthash%lib{uthash}
+
+import cjson_libs = libcjson%lib{cjson}
+
+x11 = $config.libglvnd.x11
+
+libs = GLdispatch OpenGL GLESv1_CM GLESv2 EGL GLX GL
+
+./: lib{GLdispatch OpenGL GLESv1_CM GLESv2 EGL}
+./: lib{GLX GL}: include = $glx
 
 # Public headers.
 #
@@ -10,11 +23,92 @@ include $pub
 
 pub_hdrs = $($pub/ pub_hdrs)
 
-lib{glvnd}: $pub/{$pub_hdrs}
+lib{$libs}: $pub/{$pub_hdrs}
 
-# Private headers and sources as well as dependencies.
+# Generated sources.
 #
-lib{glvnd}: {h c}{**} $impl_libs $intf_libs
+include generate/
+
+# Dispatch stub variant used by libGLdispatch and the API libraries (see
+# upstream's meson.build). The assembly stubs use initial-exec TLS where
+# supported (glibc and FreeBSD) and TSD otherwise.
+#
+tls = (($c.target.system == 'linux-gnu' || \
+        $regex.match($c.target.system, 'freebsd.*')) ? tls : tsd)
+
+switch $c.target.cpu: path.match
+{
+  case 'x86_64'
+  {
+    dispatch = x86_64_$tls
+    dispatch_asm = USE_X86_64_ASM
+  }
+  case 'i?86'
+  {
+    dispatch = x86_$tls
+    dispatch_asm = USE_X86_ASM
+  }
+  case 'aarch64'
+  {
+    dispatch = aarch64_tsd
+    dispatch_asm = USE_AARCH64_ASM
+  }
+  case 'arm*'
+  {
+    # The ARMv7 stubs also work on ARMv6, so use them if the compiler targets
+    # ARMv6 or later and the pure C stubs otherwise.
+    #
+    [rule_hint=c.predefs] buildfile{arm-predefs}:
+    {
+      c.predefs.poptions = false
+      c.predefs.macros = __ARM_ARCH@arm_arch
+    }
+
+    ./: buildfile{arm-predefs}
+
+    arm_arch = [null]
+
+    if ($build.meta_operation == 'perform')
+    {
+      update buildfile{arm-predefs}
+      source $path(buildfile{arm-predefs})
+    }
+
+    if ($arm_arch != [null] && $arm_arch >= 6)
+    {
+      dispatch = armv7_tsd
+      dispatch_asm = USE_ARMV7_ASM
+    }
+    else
+      dispatch = pure_c
+  }
+  case 'powerpc64le'
+  {
+    dispatch = ppc64_$tls
+    dispatch_asm = USE_PPC64_ASM
+  }
+  case 'loongarch64'
+  {
+    dispatch = loongarch64_tsd
+    dispatch_asm = USE_LOONGARCH64_ASM
+  }
+  default
+    dispatch = pure_c
+}
+
+if ($dispatch == 'pure_c')
+  entries = entry_pure_c
+elif ($dispatch == 'armv7_tsd')
+  entries = entry_common entry_armv7_tsd
+else
+  entries = entry_common entry_simple_asm entry_$dispatch
+
+vnd = GLdispatch/vnd-glapi
+
+entry_files = entry_pure_c entry_common entry_simple_asm               \
+              entry_x86_tls entry_x86_tsd entry_x86_64_tls entry_x86_64_tsd \
+              entry_armv7_tsd entry_aarch64_tsd                             \
+              entry_ppc64_tls entry_ppc64_tsd entry_loongarch64_tsd
 
 # Build options.
 #
@@ -23,31 +117,143 @@ src_pfx_inc = [dir_path] $src_root/include/
 out_pfx_src = [dir_path] $out_root/src/
 src_pfx_src = [dir_path] $src_root/src/
 
-c.poptions =+ "-I$out_pfx_src" "-I$src_pfx_src" \
+c.poptions =+ "-I$out_base/generate" "-I$src_base/util"                 \
+              "-I$src_base/GLdispatch" "-I$src_base/$vnd"               \
+              "-I$src_base/EGL" "-I$src_base/GLX"                       \
+              "-I$out_pfx_src" "-I$src_pfx_src"                         \
               "-I$out_pfx_inc" "-I$src_pfx_inc"
 
-#obja{*}: c.poptions += -DGLVND_STATIC_BUILD
-#objs{*}: c.poptions += -DGLVND_SHARED_BUILD
+# Results of upstream's capability probes in meson.build, which hold for all
+# the supported targets (Linux and the BSDs with GCC or Clang).
+#
+c.poptions += -DGLDISPATCH_USE_TLS        \
+              -DHAVE_TYPEOF               \
+              -DUSE_ATTRIBUTE_CONSTRUCTOR \
+              -DHAVE_PTHREAD_RWLOCK       \
+              -DHAVE_SYNC_INTRINSICS      \
+              -DHAVE_MINCORE              \
+              -DHAVE_RTLD_NOLOAD          \
+              -DHAVE_DIRENT_DTYPE
+
+# Fixed upstream settings: entrypoint patching (enabled by default), EGL
+# headers without X11 native types, and the 64-bit file API.
+#
+c.poptions += -DGLDISPATCH_ENABLE_PATCHING \
+              -DEGL_NO_X11                 \
+              -D_FILE_OFFSET_BITS=64
+
+if ($dispatch != 'pure_c')
+  c.poptions += -D$dispatch_asm -DUSE_DISPATCH_ASM
+
+if $x11
+  c.poptions += -DENABLE_EGL_X11
+
+c.coptions += -fvisibility=hidden
+
+# Private headers and helper libraries (upstream's glvnd_pthread,
+# app_error_check, utils_misc, trace, and winsys_dispatch).
+#
+libul{util}: h{c99_compat compiler glheader glvnd_list lkdhash} \
+             util/{h c}{*} $impl_libs $intf_libs
+
+# libGLdispatch's dispatch table and stubs (upstream's libglapi).
+#
+libul{glapi}: $vnd/h{*} $vnd/c{mapi_glapi stub table u_current_tls} \
+              generate/h{glapi_mapi_tmp} $intf_libs
+
+for e: $entry_files
+  libul{glapi}: $vnd/c{$e}: include = ($find($entries, $e))
+
+$vnd/obj{mapi_glapi stub table u_current_tls $entry_files}: \
+  c.poptions += "-DMAPI_ABI_HEADER=\"glapi_mapi_tmp.h\""
+
+# The static stubs of the API libraries (upstream's glapi_<api>): the same
+# sources compiled against the API's own table.
+#
+for a: gl opengl glesv1 glesv2
+{
+  o = -DSTATIC_DISPATCH_ONLY "-DMAPI_ABI_HEADER=\"g_glapi_mapi_$(a)_tmp.h\""
+
+  libul{glapi_$a}: obj{glapi_$a-stub} generate/h{g_glapi_mapi_$(a)_tmp} \
+                   $intf_libs
+  obj{glapi_$a-stub}: $vnd/c{stub}
+  obj{glapi_$a-stub}: c.poptions += $o
+
+  for e: $entry_files
+  {
+    libul{glapi_$a}: obj{glapi_$a-$e}: include = ($find($entries, $e))
+    obj{glapi_$a-$e}: $vnd/c{$e}
+    obj{glapi_$a-$e}: c.poptions += $o
+  }
+}
+
+# The libraries.
+#
+lib{GLdispatch}: GLdispatch/h{GLdispatch GLdispatchPrivate} \
+                 GLdispatch/c{GLdispatch} libul{glapi util}
+
+lib{OpenGL}:    OpenGL/c{libopengl} libul{glapi_opengl util} lib{GLdispatch}
+lib{GLESv1_CM}: OpenGL/c{libopengl} libul{glapi_glesv1 util} lib{GLdispatch}
+lib{GLESv2}:    OpenGL/c{libopengl} libul{glapi_glesv2 util} lib{GLdispatch}
+
+lib{EGL}: EGL/{h c}{*} generate/{h c}{g_egldispatchstubs} libul{util} \
+          lib{GLdispatch} $cjson_libs
+
+lib{GLX}: GLX/{h c}{*} generate/h{g_glx_dispatch_stub_list} libul{util} \
+          lib{GLdispatch}
+
+lib{GL}: GL/c{libgl} generate/c{g_libglglxwrapper} libul{glapi_gl util} \
+         lib{GLdispatch GLX}
+
+lib{$libs}: $intf_libs
+
+# Where libEGL looks for the vendor library JSON files, by default the
+# locations the distributions' vendor libraries install them into.
+#
+EGL/obj{libeglvendor}: c.poptions += \
+  "-DDEFAULT_EGL_VENDOR_CONFIG_DIRS=\"/etc/glvnd/egl_vendor.d:/usr/share/glvnd/egl_vendor.d\""
+
+# libGLdispatch exports only its vendor interface.
+#
+libs{GLdispatch}: GLdispatch/file{export_list_tls.ver}: include = adhoc
+libs{GLdispatch}: c.loptions += \
+  "-Wl,--version-script=$src_base/GLdispatch/export_list_tls.ver"
+
+libs{EGL GLX GL}: c.loptions += -Wl,-Bsymbolic
+
+lib{$libs}: c.libs += -ldl -pthread
+lib{EGL}:   c.libs += -lm
+lib{GLX}:   c.libs += -lXext -lX11
 
 # Export options.
 #
-lib{glvnd}:
+lib{$libs}:
 {
   c.export.poptions = "-I$out_pfx_inc" "-I$src_pfx_inc"
   c.export.libs = $intf_libs
 }
 
-#liba{glvnd}: c.export.poptions += -DGLVND_STATIC
-#libs{glvnd}: c.export.poptions += -DGLVND_SHARED
-
 # For pre-releases use the complete version to make sure they cannot
 # be used in place of another pre-release or the final version. See
 # the version module for details on the version.* variable values.
 #
+# A final release uses the upstream shared library names and SONAMEs (for
+# example, libGL.so.1.7.0 with SONAME libGL.so.1): the vendor libraries link
+# to libGLdispatch.so.0 and applications load the API libraries by name.
+# Note that build2 does not yet implement the BSD versions (build2 issue #49).
+#
 if $version.pre_release
-  lib{glvnd}: bin.lib.version = "-$version.project_id"
+  lib{$libs}: bin.lib.version = "-$version.project_id"
 else
-  lib{glvnd}: bin.lib.version = "-$version.major.$version.minor"
+{
+  lib{GLdispatch}: bin.lib.version = linux@0.0.0 bsd@0.0.0
+  lib{OpenGL}:     bin.lib.version = linux@0.0.0 bsd@0.0.0
+  lib{GLESv1_CM}:  bin.lib.version = linux@1.2.0 bsd@1.2.0
+  lib{GLESv2}:     bin.lib.version = linux@2.1.0 bsd@2.1.0
+  lib{EGL}:        bin.lib.version = linux@1.1.0 bsd@1.1.0
+  lib{GLX}:        bin.lib.version = linux@0.0.0 bsd@0.0.0
+  lib{GL}:         bin.lib.version = linux@1.7.0 bsd@1.7.0
+}
 
 # Don't install private headers.
 #
