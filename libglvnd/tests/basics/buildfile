@@ -1,0 +1,3 @@
+import libs = libglvnd%lib{glvnd}
+
+exe{driver}: {h c}{**} $libs testscript{**}
