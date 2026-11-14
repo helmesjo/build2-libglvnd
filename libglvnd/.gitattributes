@@ -1,0 +1,6 @@
+src/GLdispatch symlink=dir
+src/OpenGL symlink=dir
+src/EGL symlink=dir
+src/GLX symlink=dir
+src/GL symlink=dir
+src/generate symlink=dir
