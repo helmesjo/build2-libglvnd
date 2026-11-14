@@ -150,6 +150,17 @@ if $x11
 
 c.coptions += -fvisibility=hidden
 
+# Silence benign warnings in upstream code: unused parameters of the pthread
+# stubs and vendor callbacks, signed/unsigned comparisons, __thread after the
+# type, GL/gl.h array parameters declared as pointers by the generated
+# prototypes, and the switch fall-through in the uthash.h hash function.
+#
+c.coptions += -Wno-unused-parameter -Wno-sign-compare
+
+if ($c.id.type == 'gcc')
+  c.coptions += -Wno-old-style-declaration -Wno-array-parameter \
+                -Wno-implicit-fallthrough
+
 # Private headers and helper libraries (upstream's glvnd_pthread,
 # app_error_check, utils_misc, trace, and winsys_dispatch).
 #
