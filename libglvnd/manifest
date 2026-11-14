@@ -17,3 +17,16 @@ depends: libegl-registry >= 2026.3.19
 depends: libopengl-registry >= 2026.8.3
 depends: libcjson ^1.7.19
 depends: libuthash ^2.4.0
+
+builds: -static ; Only shared libraries are supported.
+build-include: linux**
+build-exclude: freebsd** ; Fails until build2#49 adds BSD SONAMEs.
+build-exclude: ** ; Upstream does not support Windows and macOS.
+
+x11-builds: sys
+x11-builds: -static
+x11-builds: -bindist
+x11-build-include: linux_debian*-**
+x11-build-include: linux_fedora*-**
+x11-build-exclude: **
+x11-build-config: config.libglvnd.x11=true ; X11 and GLX with the system X11 libraries.
