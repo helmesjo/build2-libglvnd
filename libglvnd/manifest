@@ -23,10 +23,12 @@ build-include: linux**
 build-exclude: freebsd** ; Fails until build2#49 adds BSD SONAMEs.
 build-exclude: ** ; Upstream does not support Windows and macOS.
 
-x11-builds: sys
-x11-builds: -static
-x11-builds: -bindist
-x11-build-include: linux_debian*-**
-x11-build-include: linux_fedora*-**
-x11-build-exclude: **
-x11-build-config: config.libglvnd.x11=true ; X11 and GLX with the system X11 libraries.
+# The X11 and GLX platforms are built if the system X11 development headers
+# are installed.
+#
+debian-x11-builds: sys
+debian-x11-builds: -static
+debian-x11-builds: -bindist
+debian-x11-build-include: linux_debian*-**
+debian-x11-build-exclude: **
+debian-x11-build-config: sys:libx11 ; Require system libX11, so GLX is built.

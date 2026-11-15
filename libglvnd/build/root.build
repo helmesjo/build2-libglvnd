@@ -2,19 +2,6 @@
 #
 #c.internal.scope = current
 
-# Support for the X11 window system (EGL X11 platform) and for the GLX
-# platform (libGLX and libGL, enabled with X11 unless specified). Both
-# require the system X11 development libraries and headers (libX11, libXext,
-# and xorgproto).
-#
-config [bool, config.report] config.libglvnd.x11 ?= false
-config [bool, null, config.report] config.libglvnd.glx ?= [null]
-
-glx = ($config.libglvnd.glx != [null] ? $config.libglvnd.glx : $config.libglvnd.x11)
-
-if ($glx && !$config.libglvnd.x11)
-  fail 'config.libglvnd.glx requires config.libglvnd.x11'
-
 using c
 using c.predefs
 
@@ -24,6 +11,14 @@ c{*}: extension = c
 # The test target for cross-testing (running tests under Wine, etc).
 #
 test.target = $c.target
+
+# Support for the X11 window system (EGL X11 platform) and for the GLX
+# platform (libGLX and libGL) if the system X11 development headers (libX11
+# and xorgproto) are available (upstream's auto-detected x11 and glx
+# features).
+#
+x11 = ($c.find_system_header('X11/Xlib.h') != [null])
+glx = ($x11 && $c.find_system_header('GL/glxproto.h') != [null])
 
 # The API libraries and the vendor libraries must all share one
 # libGLdispatch, so only shared libraries are supported.

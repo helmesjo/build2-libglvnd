@@ -8,8 +8,6 @@ import impl_libs += libuthash%lib{uthash}
 
 import cjson_libs = libcjson%lib{cjson}
 
-x11 = $config.libglvnd.x11
-
 libs = GLdispatch OpenGL GLESv1_CM GLESv2 EGL GLX GL
 
 ./: lib{GLdispatch OpenGL GLESv1_CM GLESv2 EGL}

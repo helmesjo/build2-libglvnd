@@ -61,8 +61,9 @@ ES 1.x, and OpenGL ES 2.x/3.x entrypoints, `lib{EGL}` and `lib{GLX}` the EGL
 and GLX window system APIs, and `lib{GL}` the legacy combination of OpenGL
 and GLX. `lib{GLdispatch}` is the dispatch library that the vendor libraries
 use (see `<glvnd/GLdispatchABI.h>`, `<glvnd/libeglabi.h>`, and
-`<glvnd/libglxabi.h>`). `lib{GLX}` and `lib{GL}` are only available with the
-GLX platform enabled (see below).
+`<glvnd/libglxabi.h>`). `lib{GLX}` and `lib{GL}` (and the EGL X11 platform)
+are only built if the system X11 development headers (`libX11` and
+`xorgproto`) are available.
 
 All the libraries are shared and, on Linux, use the upstream names and SONAMEs
 (for example, `libGL.so.1`). The OpenGL, OpenGL ES, and EGL headers come from
@@ -72,18 +73,3 @@ for the vendor library JSON files in `/etc/glvnd/egl_vendor.d/` and
 `/usr/share/glvnd/egl_vendor.d/`, where the distributions' vendor libraries
 install them (see upstream's `README.md` for the environment variables that
 override this).
-
-
-## Configuration variables
-
-This package provides the following configuration variables:
-
-```
-[bool] config.libglvnd.x11 ?= false
-[bool] config.libglvnd.glx ?= [null]
-```
-
-`config.libglvnd.x11` enables support for the X11 window system: the EGL X11
-platform and, unless `config.libglvnd.glx` is `false`, the GLX platform
-(`lib{GLX}` and `lib{GL}`). Both require the X11 development libraries and
-headers (`libX11`, `libXext`, and `xorgproto`) to be installed on the system.
