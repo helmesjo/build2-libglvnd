@@ -187,13 +187,13 @@ for a: gl opengl glesv1 glesv2
 
   libul{glapi_$a}: obj{glapi_$a-stub} generate/h{g_glapi_mapi_$(a)_tmp} \
                    $intf_libs
-  obj{glapi_$a-stub}: $vnd/c{stub}
+  obj{glapi_$a-stub}: $vnd/c{stub} $intf_libs
   obj{glapi_$a-stub}: c.poptions += $o
 
   for e: $entry_files
   {
     libul{glapi_$a}: obj{glapi_$a-$e}: include = ($find($entries, $e))
-    obj{glapi_$a-$e}: $vnd/c{$e}
+    obj{glapi_$a-$e}: $vnd/c{$e} $intf_libs
     obj{glapi_$a-$e}: c.poptions += $o
   }
 }
