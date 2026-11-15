@@ -234,7 +234,7 @@ libs{EGL GLX GL}: c.loptions += -Wl,-Bsymbolic
 
 lib{$libs}: c.libs += -pthread
 lib{EGL}:   c.libs += -lm
-lib{GLX}:   c.libs += -lXext -lX11
+lib{GLX}:   c.libs += -lX11
 
 if ($c.target.class == 'linux')
   lib{$libs}: c.libs += -ldl
