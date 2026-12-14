@@ -1,4 +1,25 @@
-import libs = libglvnd%lib{EGL}
-import libs += libglvnd%lib{OpenGL}
+import egl_libs    = libglvnd%lib{EGL}
+import opengl_libs = libglvnd%lib{OpenGL}
+import glesv1_libs = libglvnd%lib{GLESv1_CM}
+import glesv2_libs = libglvnd%lib{GLESv2}
 
-exe{driver}: {h c}{**} $libs testscript{**}
+glx_libs =
+gl_libs  =
+
+if $glx
+{
+  import glx_libs = libglvnd%lib{GLX}
+  import gl_libs  = libglvnd%lib{GL}
+}
+
+# One driver per library, all run by the same testscript.
+#
+./: exe{egl-driver opengl-driver glesv1-driver glesv2-driver}
+./: exe{glx-driver gl-driver}: include = $glx
+
+exe{egl-driver}:    c{egl-driver}    $egl_libs           testscript
+exe{opengl-driver}: c{opengl-driver} $opengl_libs        testscript
+exe{glesv1-driver}: c{glesv1-driver} $glesv1_libs        testscript
+exe{glesv2-driver}: c{glesv2-driver} $glesv2_libs        testscript
+exe{glx-driver}:    c{glx-driver}    $glx_libs $egl_libs testscript
+exe{gl-driver}:     c{gl-driver}     $gl_libs            testscript

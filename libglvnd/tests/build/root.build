@@ -10,3 +10,9 @@ exe{*}: test = true
 # The test target for cross-testing (running tests under Wine, etc).
 #
 test.target = $c.target
+
+# libglvnd only builds lib{GLX} and lib{GL} if the system X11 development
+# headers are available (see its root.build).
+#
+glx = ($c.find_system_header('X11/Xlib.h') != [null] && \
+       $c.find_system_header('GL/glxproto.h') != [null])
